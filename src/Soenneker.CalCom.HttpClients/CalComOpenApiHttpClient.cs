@@ -13,6 +13,8 @@ namespace Soenneker.CalCom.HttpClients;
 /// <inheritdoc cref="ICalComOpenApiHttpClient" />
 public sealed class CalComOpenApiHttpClient : ICalComOpenApiHttpClient
 {
+    private readonly string _httpClientCacheKey = $"{nameof(CalComOpenApiHttpClient)}:{Guid.NewGuid():N}";
+
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
@@ -26,7 +28,7 @@ public sealed class CalComOpenApiHttpClient : ICalComOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(nameof(CalComOpenApiHttpClient), (config: _config, baseUrl: _config["CalCom:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["CalCom:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
             var apiKey = state.config.GetStringStrict("CalCom:ApiKey");
             return new HttpClientOptions
@@ -39,11 +41,11 @@ public sealed class CalComOpenApiHttpClient : ICalComOpenApiHttpClient
 
     public void Dispose()
     {
-        _httpClientCache.RemoveSync(nameof(CalComOpenApiHttpClient));
+        _httpClientCache.RemoveSync(_httpClientCacheKey);
     }
 
     public ValueTask DisposeAsync()
     {
-        return _httpClientCache.Remove(nameof(CalComOpenApiHttpClient));
+        return _httpClientCache.Remove(_httpClientCacheKey);
     }
 }
