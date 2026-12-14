@@ -7,13 +7,16 @@ namespace Soenneker.CalCom.HttpClients;
 
 internal sealed class CalComApiKeyHandler(string apiKey) : DelegatingHandler
 {
+    private readonly string _queryParameter = "apiKey=" + Uri.EscapeDataString(apiKey);
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.RequestUri is { } requestUri && !HasApiKey(requestUri.Query))
         {
             var builder = new UriBuilder(requestUri);
-            string encodedApiKey = Uri.EscapeDataString(apiKey);
-            builder.Query = string.IsNullOrEmpty(builder.Query) ? $"apiKey={encodedApiKey}" : $"{builder.Query.TrimStart('?')}&apiKey={encodedApiKey}";
+            builder.Query = string.IsNullOrEmpty(builder.Query)
+                ? _queryParameter
+                : string.Concat(builder.Query.AsSpan().TrimStart('?'), "&", _queryParameter);
             request.RequestUri = builder.Uri;
         }
 
