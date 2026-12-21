@@ -13,11 +13,21 @@ internal sealed class CalComApiKeyHandler(string apiKey) : DelegatingHandler
     {
         if (request.RequestUri is { } requestUri && !HasApiKey(requestUri.Query))
         {
-            var builder = new UriBuilder(requestUri);
-            builder.Query = string.IsNullOrEmpty(builder.Query)
-                ? _queryParameter
-                : string.Concat(builder.Query.AsSpan().TrimStart('?'), "&", _queryParameter);
-            request.RequestUri = builder.Uri;
+            string query = requestUri.Query;
+            if (requestUri.Fragment.Length == 0 && query.Length != 1 && !query.StartsWith("??", StringComparison.Ordinal) &&
+                (requestUri.Scheme == Uri.UriSchemeHttps || requestUri.Scheme == Uri.UriSchemeHttp))
+            {
+                string separator = query.Length == 0 ? "?" : "&";
+                request.RequestUri = new Uri(string.Concat(requestUri.AbsoluteUri, separator, _queryParameter));
+            }
+            else
+            {
+                var builder = new UriBuilder(requestUri);
+                builder.Query = string.IsNullOrEmpty(builder.Query)
+                    ? _queryParameter
+                    : string.Concat(builder.Query.AsSpan().TrimStart('?'), "&", _queryParameter);
+                request.RequestUri = builder.Uri;
+            }
         }
 
         return base.SendAsync(request, cancellationToken);
