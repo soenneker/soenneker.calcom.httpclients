@@ -13,12 +13,17 @@ namespace Soenneker.CalCom.HttpClients;
 /// <inheritdoc cref="ICalComOpenApiHttpClient" />
 public sealed class CalComOpenApiHttpClient : ICalComOpenApiHttpClient
 {
-    private readonly string _httpClientCacheKey = $"{nameof(CalComOpenApiHttpClient)}:{Guid.NewGuid():N}";
+    private const string _cacheKeyPrefix = nameof(CalComOpenApiHttpClient) + ":";
+    private readonly string _httpClientCacheKey = string.Create(_cacheKeyPrefix.Length + 32, Guid.NewGuid(), static (buffer, id) =>
+    {
+        _cacheKeyPrefix.AsSpan().CopyTo(buffer);
+        id.TryFormat(buffer[_cacheKeyPrefix.Length..], out _, "N");
+    });
 
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
-    private const string _prodBaseUrl = "https://api.cal.com/v1";
+    private static readonly Uri _prodBaseAddress = new("https://api.cal.com/v1");
 
     public CalComOpenApiHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
@@ -28,12 +33,13 @@ public sealed class CalComOpenApiHttpClient : ICalComOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["CalCom:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, _config, static config =>
         {
-            var apiKey = state.config.GetStringStrict("CalCom:ApiKey");
+            string? baseUrl = config["CalCom:ClientBaseUrl"];
+            var apiKey = config.GetStringStrict("CalCom:ApiKey");
             return new HttpClientOptions
             {
-                BaseAddress = new Uri(state.baseUrl),
+                BaseAddress = baseUrl is null ? _prodBaseAddress : new Uri(baseUrl),
                 DelegatingHandlerFactories = [() => new CalComApiKeyHandler(apiKey)]
             };
         }, cancellationToken);
